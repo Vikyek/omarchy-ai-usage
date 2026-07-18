@@ -172,13 +172,13 @@ fi
 
 section "Network"
 
-if curl -sf --max-time 5 "https://api.anthropic.com" -o /dev/null 2>/dev/null; then
+if curl -s --max-time 5 "https://api.anthropic.com" -o /dev/null 2>/dev/null; then
     ok "api.anthropic.com reachable"
 else
     fail "api.anthropic.com unreachable"
 fi
 
-if curl -sf --max-time 5 "https://cloudcode-pa.googleapis.com" -o /dev/null 2>/dev/null; then
+if curl -s --max-time 5 "https://cloudcode-pa.googleapis.com" -o /dev/null 2>/dev/null; then
     ok "cloudcode-pa.googleapis.com reachable"
 else
     fail "cloudcode-pa.googleapis.com unreachable"
