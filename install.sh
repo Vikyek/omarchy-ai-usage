@@ -17,7 +17,11 @@ fi
 
 LIB_DIR="$HOME/.local/libexec/ai-usage"
 WAYBAR_SCRIPTS="$HOME/.config/waybar/scripts"
-WAYBAR_CONFIG="$HOME/.config/waybar/config.jsonc"
+if [ -f "$HOME/.config/waybar/config" ]; then
+    WAYBAR_CONFIG="$HOME/.config/waybar/config"
+else
+    WAYBAR_CONFIG="$HOME/.config/waybar/config.jsonc"
+fi
 WAYBAR_STYLE="$HOME/.config/waybar/style.css"
 AI_CONFIG_DIR="$HOME/.config/ai-usage"
 AI_CONFIG="$AI_CONFIG_DIR/config.json"
@@ -115,40 +119,40 @@ echo "  Updating waybar module configuration"
 [ -f "$WAYBAR_CONFIG" ] && cp "$WAYBAR_CONFIG" "${WAYBAR_CONFIG}.bak.$(date +%s)"
 
 tmp=$(mktemp)
-python3 -c "
-import json, re
+WAYBAR_CONFIG="$WAYBAR_CONFIG" WAYBAR_SCRIPTS="$WAYBAR_SCRIPTS" OUT_FILE="$tmp" python3 -c '
+import json, re, os
 
-with open('$WAYBAR_CONFIG', 'r') as f:
+waybar_config = os.environ["WAYBAR_CONFIG"]
+waybar_scripts = os.environ["WAYBAR_SCRIPTS"]
+out_file = os.environ["OUT_FILE"]
+
+with open(waybar_config, "r") as f:
     content = f.read()
 
-# Clean comments for JSON parsing
-clean = re.sub(r'//.*$', '', content, flags=re.MULTILINE)
+# Clean comments and trailing commas safely
+clean = re.sub(r"(\"(?:\\.|[^\"\\\\])*\")|//.*$", lambda m: m.group(1) if m.group(1) else "", content, flags=re.MULTILINE)
+clean = re.sub(r",(\s*[}\]])", r"\1", clean)
 data = json.loads(clean)
 
-# Update modules-right position
-mods = data.get('modules-right', [])
-# Remove existing occurrences to avoid duplicates and fix position
-mods = [m for m in mods if m != 'custom/ai-usage' and m != 'custom/separator-right']
+mods = data.get("modules-right", [])
+mods = [m for m in mods if m != "custom/ai-usage" and m != "custom/separator-right"]
+mods.insert(0, "custom/separator-right")
+mods.insert(0, "custom/ai-usage")
+data["modules-right"] = mods
 
-# Insert at the beginning: ai-usage then a separator
-mods.insert(0, 'custom/separator-right')
-mods.insert(0, 'custom/ai-usage')
-data['modules-right'] = mods
-
-# Always update the module definition to ensure paths are correct
-data['custom/ai-usage'] = {
-    'exec': '$WAYBAR_SCRIPTS/ai-usage.sh',
-    'return-type': 'json',
-    'interval': 60,
-    'signal': 9,
-    'tooltip': True,
-    'format': '{}',
-    'on-click': 'omarchy-launch-floating-terminal-with-presentation $WAYBAR_SCRIPTS/ai-usage-tui.sh'
+data["custom/ai-usage"] = {
+    "exec": f"{waybar_scripts}/ai-usage.sh",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 9,
+    "tooltip": True,
+    "format": "{}",
+    "on-click": "omarchy-launch-floating-terminal-with-presentation " + f"{waybar_scripts}/ai-usage-tui.sh"
 }
 
-with open('$tmp', 'w') as f:
+with open(out_file, "w") as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
-" 2>/dev/null
+' 2>/dev/null
 
 if [ -s "$tmp" ]; then
     mv "$tmp" "$WAYBAR_CONFIG"

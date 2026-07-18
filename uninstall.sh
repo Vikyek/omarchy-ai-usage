@@ -5,7 +5,11 @@ set -e
 
 LIBEXEC_DIR="$HOME/.local/libexec/ai-usage"
 WAYBAR_SCRIPTS="$HOME/.config/waybar/scripts"
-WAYBAR_CONFIG="$HOME/.config/waybar/config.jsonc"
+if [ -f "$HOME/.config/waybar/config" ]; then
+    WAYBAR_CONFIG="$HOME/.config/waybar/config"
+else
+    WAYBAR_CONFIG="$HOME/.config/waybar/config.jsonc"
+fi
 WAYBAR_STYLE="$HOME/.config/waybar/style.css"
 AI_CONFIG_DIR="$HOME/.config/ai-usage"
 AI_CACHE_DIR="$HOME/.cache/ai-usage"
@@ -34,25 +38,26 @@ if grep -q '"custom/ai-usage"' "$WAYBAR_CONFIG" 2>/dev/null; then
     cp "$WAYBAR_CONFIG" "${WAYBAR_CONFIG}.bak.$(date +%s)"
 
     tmp=$(mktemp)
-    python3 -c "
-import json, re
+    WAYBAR_CONFIG="$WAYBAR_CONFIG" OUT_FILE="$tmp" python3 -c '
+import json, re, os
 
-with open('$WAYBAR_CONFIG', 'r') as f:
+waybar_config = os.environ["WAYBAR_CONFIG"]
+out_file = os.environ["OUT_FILE"]
+
+with open(waybar_config, "r") as f:
     content = f.read()
 
-clean = re.sub(r'//.*$', '', content, flags=re.MULTILINE)
+clean = re.sub(r"(\"(?:\\.|[^\"\\\\])*\")|//.*$", lambda m: m.group(1) if m.group(1) else "", content, flags=re.MULTILINE)
+clean = re.sub(r",(\s*[}\]])", r"\1", clean)
 data = json.loads(clean)
 
-# Remove from modules-right
-mods = data.get('modules-right', [])
-data['modules-right'] = [m for m in mods if m != 'custom/ai-usage']
+mods = data.get("modules-right", [])
+data["modules-right"] = [m for m in mods if m != "custom/ai-usage"]
+data.pop("custom/ai-usage", None)
 
-# Remove module definition
-data.pop('custom/ai-usage', None)
-
-with open('$tmp', 'w') as f:
+with open(out_file, "w") as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
-" 2>/dev/null
+' 2>/dev/null
 
     if [ -s "$tmp" ]; then
         mv "$tmp" "$WAYBAR_CONFIG"
